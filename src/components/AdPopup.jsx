@@ -3,8 +3,8 @@ import './AdPopup.css';
 
 import { useAuth } from '../context/AuthContext';
 
-const AD_DURATION = 10;   // seconds each ad is visible
-const AD_GAP      = 10;   // seconds between ads
+const AD_DURATION = 8;   // seconds each ad is visible
+const AD_GAP      = 10;  // seconds between ads
 
 const ADS = [
   {
@@ -37,30 +37,55 @@ const ADS = [
   },
 ];
 
+const visibleAds = ADS.filter((_, i) => [1, 2].includes(i));
+
 const AdPopup = () => {
   const { user } = useAuth();
-  const [phase, setPhase]         = useState('idle');  // 'idle' | 'show' | 'gap' | 'done'
-  const [adIndex, setAdIndex]     = useState(0);
-  const [countdown, setCountdown] = useState(AD_DURATION);
-  const [closing, setClosing]     = useState(false);
+  const [phase, setPhase]               = useState('idle');  // 'idle' | 'show' | 'gap' | 'done'
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [countdown, setCountdown]       = useState(AD_DURATION);
+  const [closing, setClosing]           = useState(false);
 
   // ── Two SEPARATE refs to prevent timer conflicts ─────────────────
   const tickRef = useRef(null);   // countdown setInterval
   const gapRef  = useRef(null);   // inter-ad gap setTimeout
 
-  const clearAll = () => {
+  const clearAll = useCallback(() => {
     if (tickRef.current) { clearInterval(tickRef.current);  tickRef.current = null; }
     if (gapRef.current)  { clearTimeout(gapRef.current);    gapRef.current  = null; }
-  };
+  }, []);
+
+  // ── Reset/clamp currentIndex to 0 on mount ────────────────────────
+  useEffect(() => {
+    setCurrentIndex(0);
+  }, []);
 
   const startAd = useCallback((index) => {
-    if (index >= ADS.length) { setPhase('done'); return; }
+    if (index >= visibleAds.length) { setPhase('done'); return; }
     clearAll();
-    setAdIndex(index);
+    setCurrentIndex(index);
     setCountdown(AD_DURATION);
     setClosing(false);
     setPhase('show');
+  }, [clearAll]);
+
+  const nextSlide = useCallback(() => {
+    setCurrentIndex((prev) => (prev + 1) % visibleAds.length);
+    setCountdown(AD_DURATION);
   }, []);
+
+  const handleDotClick = useCallback((index) => {
+    setCurrentIndex(index);
+    setCountdown(AD_DURATION);
+  }, []);
+
+  const closeAd = useCallback(() => {
+    clearAll();
+    setClosing(true);
+    setTimeout(() => {
+      setPhase('done');
+    }, 550);
+  }, [clearAll]);
 
   // ── Trigger ad sequence on login ─────────────────────────────────
   useEffect(() => {
@@ -71,7 +96,7 @@ const AdPopup = () => {
       setPhase('idle');
     }
     return () => clearAll();
-  }, [user?.uid, startAd]);
+  }, [user?.uid, startAd, clearAll]);
 
   // ── Countdown ticker (only while an ad is visible) ───────────────
   useEffect(() => {
@@ -80,7 +105,6 @@ const AdPopup = () => {
     tickRef.current = setInterval(() => {
       setCountdown((prev) => {
         if (prev <= 1) {
-          // Let closeAd handle the transition — stop interval here
           clearInterval(tickRef.current);
           tickRef.current = null;
           return 0;
@@ -92,37 +116,26 @@ const AdPopup = () => {
     return () => {
       if (tickRef.current) { clearInterval(tickRef.current); tickRef.current = null; }
     };
-  }, [phase, adIndex]);
+  }, [phase, currentIndex]);
 
   // ── When countdown reaches 0, auto-advance ───────────────────────
   useEffect(() => {
     if (countdown === 0 && phase === 'show') {
-      closeAd(adIndex);
+      nextSlide();
     }
-  }, [countdown]);
+  }, [countdown, phase, nextSlide]);
 
-  const closeAd = useCallback((index) => {
-    // Stop countdown
-    if (tickRef.current) { clearInterval(tickRef.current); tickRef.current = null; }
-
-    setClosing(true);
-
-    // After closing animation (550ms), either gap → next ad or finish
-    setTimeout(() => {
-      if (index + 1 < ADS.length) {
-        setPhase('gap');
-        // Use gapRef (separate from tickRef!) to schedule next ad
-        gapRef.current = setTimeout(() => startAd(index + 1), AD_GAP * 1000);
-      } else {
-        setPhase('done');
-      }
-    }, 550);
-  }, [startAd]);
+  // ── Reset countdown and progress whenever slide changes ─────────
+  useEffect(() => {
+    setCountdown(AD_DURATION);
+  }, [currentIndex]);
 
   // ── Nothing to render ────────────────────────────────────────────
   if (!user || phase === 'done' || phase === 'gap' || phase === 'idle') return null;
 
-  const ad       = ADS[adIndex];
+  const ad       = visibleAds[currentIndex];
+  if (!ad) return null;
+
   const progress = ((AD_DURATION - countdown) / AD_DURATION) * 100;
 
   return (
@@ -147,7 +160,7 @@ const AdPopup = () => {
             </div>
             <button
               className="adp-close-btn"
-              onClick={() => closeAd(adIndex)}
+              onClick={closeAd}
               id={`close-${ad.id}`}
               aria-label="Close ad"
             >✕</button>
@@ -176,10 +189,11 @@ const AdPopup = () => {
 
         {/* Ad counter dots */}
         <div className="adp-dots">
-          {ADS.map((_, i) => (
+          {visibleAds.map((_, i) => (
             <span
               key={i}
-              className={`adp-dot ${i === adIndex ? 'adp-dot-active' : i < adIndex ? 'adp-dot-done' : ''}`}
+              className={`adp-dot ${i === currentIndex ? 'adp-dot-active' : i < currentIndex ? 'adp-dot-done' : ''}`}
+              onClick={() => handleDotClick(i)}
             />
           ))}
         </div>

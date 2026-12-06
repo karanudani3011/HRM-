@@ -140,8 +140,8 @@ const CardScanner = () => {
 
   return (
     <div className="card-scanner-container">
-      <h2 className="card-scanner-title">Patient Privilege Card Scanner</h2>
-      <p className="card-scanner-subtitle">Scan the QR code on the patient's HRM Privilege Card to verify their details and validity.</p>
+      <h2 className="card-scanner-title">Patient Info Card Scanner</h2>
+      <p className="card-scanner-subtitle">Scan the QR code on the patient's HRM Info Card to verify their details and validity.</p>
       
       <div className="card-scanner-layout">
         {/* Scanner Area */}
@@ -218,7 +218,7 @@ const CardScanner = () => {
                     {!patientData && status === 'not-found' && (
                         <div className="not-found-msg">
                             <p>No records found for ID: <strong>{scanResult}</strong></p>
-                            <p>Please ensure this is a valid HRM Privilege Card.</p>
+                            <p>Please ensure this is a valid HRM Info Card.</p>
                         </div>
                     )}
                 </div>

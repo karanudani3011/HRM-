@@ -336,8 +336,8 @@ const SampleShowcase = () => {
     <section className="sample-showcase" id="samples">
       <div className="container">
         <div className="section-header">
-          <h2>HRM <span>Privilege Info</span></h2>
-          <p>Preview your personalized HRM Privilege Info &amp; Partner Clinic Experience</p>
+          <h2>HRM <span>Info Card</span></h2>
+          <p>Preview your personalized HRM Info Card &amp; Partner Clinic Experience</p>
         </div>
 
         {/* Network Partner Hospitals Ticker */}
@@ -367,7 +367,7 @@ const SampleShowcase = () => {
           {/* Sample 1: ID Card */}
           <div className="sample-item id-card-section">
             <h3 className="sample-title">
-              <LayoutDashboard size={18} className="red-icon" /> HRM Privilege Info
+              <LayoutDashboard size={18} className="red-icon" /> HRM Info Card
             </h3>
 
             <div className="id-card-interactive-wrapper">
@@ -386,7 +386,7 @@ const SampleShowcase = () => {
                       <div className="idc-logo-text">
                         {formData.cardName || 'HRM'}
                       </div>
-                      <p className="idc-tagline">PRIVILEGE INFO</p>
+                      <p className="idc-tagline">INFO CARD</p>
                     </div>
 
                     {/* Person Details */}
@@ -464,7 +464,7 @@ const SampleShowcase = () => {
                     <div className="back-terms-content">
                       <div className="terms-heading">Member Terms & Conditions</div>
                       <div className="terms-text">
-                        1. <strong>Private Membership:</strong> HRM PRIVILEGE CARD is a Private Membership Program operated by HRM Consultancy.<br />
+                        1. <strong>Private Membership:</strong> HRM INFO CARD is a Private Membership Program operated by HRM Consultancy.<br />
                         2. <strong>Membership Fee:</strong> The Membership Fee is ₹500 (plus applicable GST, if applicable) and is payable only to HRM Consultancy through authorized payment channels.<br />
                         3. <strong>Validity:</strong> The Card is valid for the period mentioned in the Member Account or on the Card from the date of activation.<br />
                         4. <strong>Not an Insurance Product:</strong> This Card is not a health insurance policy, mediclaim policy, TPA service, cashless card or financial product.<br />
@@ -671,7 +671,7 @@ const SampleShowcase = () => {
                     {formData.cardStatus === 'ACTIVE' ? (
                       <div className="submitted-message" style={{ textAlign: 'center', padding: '10px 0', color: '#16a34a', fontWeight: '600', fontSize: '14px' }}>
                         <CheckCircle size={18} style={{ verticalAlign: 'middle', marginRight: '6px' }} />
-                        Your HRM Privilege Card is ACTIVE!
+                        Your HRM Info Card is ACTIVE!
                       </div>
                     ) : (
                       <div className="submitted-message" style={{ textAlign: 'center', padding: '10px 0', color: '#f39c12', fontWeight: '600', fontSize: '14px' }}>

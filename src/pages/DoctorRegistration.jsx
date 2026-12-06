@@ -1,11 +1,14 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useNavigate } from 'react-router-dom';
 import { db, auth } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { supabase } from '../lib/supabase';
 import { uploadImageToCloudinary } from '../utils/cloudinary';
-import { CheckCircle2, ChevronRight, ChevronLeft, Send, Upload, Loader2, FileText, Camera, ShieldCheck, Mail } from 'lucide-react';
+import { getMouAcceptanceFields } from '../utils/mouAcceptance';
+import useMou from '../hooks/useMou';
+import MouLink from '../components/MouLink';
+import { CheckCircle2, ChevronRight, ChevronLeft, Send, Upload, Loader2, Camera, ShieldCheck } from 'lucide-react';
 import emailjs from '@emailjs/browser';
 import './DoctorRegistration.css';
 
@@ -13,6 +16,8 @@ const DoctorRegistration = () => {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [mouAccepted, setMouAccepted] = useState(false);
+  const { mou, loading: mouLoading, error: mouError } = useMou('doctor');
   const [formData, setFormData] = useState({
     // Step 1
     fullName: '',
@@ -229,12 +234,17 @@ const DoctorRegistration = () => {
       alert('Please capture a live selfie for verification.');
       return;
     }
+    if (mou && !mouAccepted) {
+      alert('Please read and agree to the current MOU.');
+      return;
+    }
     if (agreedToTerms) {
       if (uploading || uploadProgress.selfie) {
         alert('Please wait for files to finish uploading.');
         return;
       }
       try {
+        const mouAcceptedAt = mou && mouAccepted ? new Date().toISOString() : null;
         // 1. Submit to Firestore
         await addDoc(collection(db, 'serviceForms'), {
           ...formData,
@@ -245,10 +255,12 @@ const DoctorRegistration = () => {
           city: formData.currentCity,
           authLetter: formData.authLetterUrl,
           selfie: formData.selfie,
+          ...(mouAcceptedAt ? { mou_version: mou.version || null, mou_accepted_at: mouAcceptedAt } : {}),
           createdAt: serverTimestamp(),
         });
 
         // 2. Submit to Supabase
+        const mouFields = await getMouAcceptanceFields('doctors_registration', mou, mouAcceptedAt);
         const { error: supabaseErr } = await supabase
           .from('doctors_registration')
           .insert([{
@@ -267,7 +279,8 @@ const DoctorRegistration = () => {
             reg_state: formData.regState,
             total_experience: parseInt(formData.totalExperience) || 0,
             auth_letter_url: formData.authLetterUrl,
-            selfie_url: formData.selfie
+            selfie_url: formData.selfie,
+            ...mouFields
           }]);
 
         if (supabaseErr) {
@@ -566,6 +579,7 @@ const DoctorRegistration = () => {
                     <strong><Link to="/terms" target="_blank" rel="noopener noreferrer" style={{ color: '#2563eb', textDecoration: 'underline' }}>Terms &amp; Conditions Agreement:</Link></strong> I confirm that I am a registered medical professional and all the details provided are accurate to the best of my knowledge. I authorize HRM Consultancy to verify my credentials with the respective medical councils.
                   </span>
                 </label>
+                <MouLink mou={mou} loading={mouLoading} error={mouError} accepted={mouAccepted} onAcceptedChange={setMouAccepted} />
               </div>
             </div>
           )}
@@ -645,8 +659,8 @@ const DoctorRegistration = () => {
               type="submit" 
               className="btn-submit" 
               onClick={handleSubmit}
-              disabled={!agreedToTerms || uploadProgress.selfie}
-              style={!agreedToTerms || uploadProgress.selfie ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
+              disabled={!agreedToTerms || uploadProgress.selfie || mouLoading || (Boolean(mou) && !mouAccepted)}
+              style={!agreedToTerms || uploadProgress.selfie || mouLoading || (Boolean(mou) && !mouAccepted) ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 Complete Registration <Send size={20} />

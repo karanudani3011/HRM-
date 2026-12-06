@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { db } from '../firebase';
 import { collection, onSnapshot, doc, addDoc, deleteDoc } from 'firebase/firestore';
 import { QRCodeCanvas } from 'qrcode.react';
+import { FileText } from 'lucide-react';
 import CardScanner from '../components/CardScanner';
+import AdminMouManager from './AdminMouManager';
 import { supabase } from '../lib/supabase';
 import html2pdf from 'html2pdf.js';
 import './AdminDashboard.css';
@@ -53,17 +55,17 @@ const IconLogout = () => (
   </svg>
 );
 const IconUserStat = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-nav-icon">
     <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>
   </svg>
 );
 const IconTrendUp = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-nav-icon">
     <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>
   </svg>
 );
 const IconZap = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-nav-icon">
     <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
   </svg>
 );
@@ -75,6 +77,8 @@ const IconCalendar = () => (
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [totalUsers, setTotalUsers]       = useState('—');
   const [newRegs, setNewRegs]             = useState('—');
   const [activeSessions, setActiveSessions] = useState('—');
@@ -86,6 +90,18 @@ const AdminDashboard = () => {
   const [adminName, setAdminName] = useState('');
   const [adminCardId, setAdminCardId] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
+  const isMouRoute = location.pathname === '/admin/mou' || location.pathname.startsWith('/admin/mou/');
+  const mouRouteType = location.pathname.split('/')[3];
+  const mouRouteTitle = ({ doctor: 'Doctor MOU', hr: 'HR MOU', hospital: 'Hospital MOU', partner: 'HRM Partner MOU' })[mouRouteType] || 'MOU Management';
+
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    document.body.style.overflow = sidebarOpen ? 'hidden' : '';
+    return () => { document.body.style.overflow = ''; };
+  }, [sidebarOpen]);
 
   // Sub-Admin Management state
   const [accounts, setAccounts] = useState([]);
@@ -892,6 +908,7 @@ const AdminDashboard = () => {
 
   const handleLogout = () => {
     localStorage.removeItem('adminAuth');
+    localStorage.removeItem('adminUserId');
     localStorage.removeItem('adminUsername');
     localStorage.removeItem('adminName');
     localStorage.removeItem('adminCardId');
@@ -909,8 +926,10 @@ const AdminDashboard = () => {
   return (
     <div className="admin-dashboard-layout">
 
+      {sidebarOpen && <button type="button" className="admin-sidebar-overlay" aria-label="Close menu" onClick={() => setSidebarOpen(false)} />}
+
       {/* ══ SIDEBAR ══ */}
-      <aside className="admin-sidebar">
+      <aside className={`admin-sidebar ${sidebarOpen ? 'is-open' : ''}`}>
         <div className="admin-sidebar-header">
           <div className="admin-sidebar-logo-img-wrap">
             <img src="/logo.jpeg" alt="HRM" className="admin-sidebar-brand-logo" />
@@ -919,19 +938,22 @@ const AdminDashboard = () => {
             <div className="admin-sidebar-title">HRM Admin</div>
             <div className="admin-sidebar-subtitle">Control Panel</div>
           </div>
+          <button type="button" className="admin-sidebar-close" aria-label="Close menu" onClick={() => setSidebarOpen(false)}>×</button>
         </div>
 
-        <nav className="admin-sidebar-nav">
+        <nav className="admin-sidebar-nav" onClick={(event) => {
+          if (event.target.closest('.admin-nav-item')) setSidebarOpen(false);
+        }}>
           <div className="admin-nav-section-label">Main</div>
 
           {hasPermission('dashboard') && (
             <Link to="/admin/dashboard" className={`admin-nav-item ${activeTab === 'overview' ? 'active' : ''}`} onClick={() => setActiveTab('overview')}>
-              <IconDashboard /> Overview
+              <IconDashboard /> <span>Overview</span>
             </Link>
           )}
           {hasPermission('services') && (
             <a href="/admin/services" className="admin-nav-item">
-              <IconClipboard /> Service Submissions
+              <IconClipboard /> <span>Service Submissions</span>
             </a>
           )}
 
@@ -940,12 +962,12 @@ const AdminDashboard = () => {
 
           {hasPermission('leads') && (
             <a href="/admin/leads" className="admin-nav-item">
-              <IconUsers /> Users & Leads
+              <IconUsers /> <span>Users &amp; Leads</span>
             </a>
           )}
           {hasPermission('blogs') && (
             <a href="/admin/blogs" className="admin-nav-item">
-              <IconEdit /> Blog Manager
+              <IconEdit /> <span>Blog Manager</span>
             </a>
           )}
 
@@ -954,7 +976,7 @@ const AdminDashboard = () => {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-nav-icon">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
               </svg>
-              Admin Access
+              <span>Admin Access</span>
             </Link>
           )}
           {hasPermission('scanner') && (
@@ -962,7 +984,7 @@ const AdminDashboard = () => {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-nav-icon">
                 <path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2" />
               </svg>
-              Card Scanner
+              <span>Card Scanner</span>
             </Link>
           )}
           {hasPermission('scanLogs') && (
@@ -970,7 +992,7 @@ const AdminDashboard = () => {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-nav-icon">
                 <polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
               </svg>
-              Scan Logs
+              <span>Scan Logs</span>
             </Link>
           )}
           {hasPermission('scanner') && (
@@ -982,7 +1004,7 @@ const AdminDashboard = () => {
                 <line x1="16" y1="17" x2="8" y2="17"></line>
                 <polyline points="10 9 9 9 8 9"></polyline>
               </svg>
-              Member Bills
+              <span>Member Bills</span>
             </Link>
           )}
           {hasPermission('activation') && (
@@ -994,25 +1016,41 @@ const AdminDashboard = () => {
                 <line x1="16" y1="17" x2="8" y2="17" />
                 <polyline points="10 9 9 9 8 9" />
               </svg>
-              Card Activation & Renewals
+              <span>Card Activation &amp; Renewals</span>
             </Link>
           )}
           {adminUsername === 'admin' && (
             <>
               <div className="admin-nav-divider" />
+              <div className="admin-nav-section-label">MOU</div>
+              {[
+                ['doctor', 'Doctor MOU'],
+                ['hr', 'HR MOU'],
+                ['hospital', 'Hospital MOU'],
+                ['partner', 'HRM Partner MOU']
+              ].map(([type, label]) => (
+                <Link key={type} to={`/admin/mou/${type}`} className={`admin-nav-item admin-mou-nav-item ${location.pathname === `/admin/mou/${type}` ? 'active' : ''}`}>
+                  <FileText className="admin-nav-icon" size={20} /> <span>{label}</span>
+                </Link>
+              ))}
+            </>
+          )}
+          {adminUsername === 'admin' && (
+            <>
+              <div className="admin-nav-divider" />
               <div className="admin-nav-section-label">Doctor Matrimonial</div>
-              <Link to="/admin/dashboard?tab=doc-mat-reg" className={`admin-nav-item ${activeTab === 'doc-mat-reg' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-reg')}><IconUsers /> Registrations</Link>
-              <Link to="/admin/dashboard?tab=doc-mat-verif" className={`admin-nav-item ${activeTab === 'doc-mat-verif' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-verif')}><IconClipboard /> Verification Requests</Link>
-              <Link to="/admin/dashboard?tab=doc-mat-online" className={`admin-nav-item ${activeTab === 'doc-mat-online' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-online')}><IconZap /> Online Doctors</Link>
-              <Link to="/admin/dashboard?tab=doc-mat-sess" className={`admin-nav-item ${activeTab === 'doc-mat-sess' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-sess')}><IconDashboard /> Video Sessions</Link>
-              <Link to="/admin/dashboard?tab=doc-mat-prem" className={`admin-nav-item ${activeTab === 'doc-mat-prem' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-prem')}><IconDashboard /> Premium Membership</Link>
-              <Link to="/admin/dashboard?tab=doc-mat-rep" className={`admin-nav-item ${activeTab === 'doc-mat-rep' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-rep')}><IconEdit /> Reports</Link>
-              <Link to="/admin/dashboard?tab=doc-mat-queue" className={`admin-nav-item ${activeTab === 'doc-mat-queue' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-queue')}><IconUsers /> Matching Queue</Link>
-              <Link to="/admin/dashboard?tab=doc-mat-analytics" className={`admin-nav-item ${activeTab === 'doc-mat-analytics' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-analytics')}><IconTrendUp /> Live Analytics</Link>
-              <Link to="/admin/dashboard?tab=doc-mat-settings" className={`admin-nav-item ${activeTab === 'doc-mat-settings' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-settings')}><IconSettings /> Settings</Link>
-              <Link to="/admin/dashboard?tab=doc-mat-cms" className={`admin-nav-item ${activeTab === 'doc-mat-cms' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-cms')}><IconEdit /> CMS</Link>
-              <Link to="/admin/dashboard?tab=doc-mat-notif" className={`admin-nav-item ${activeTab === 'doc-mat-notif' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-notif')}><IconDashboard /> Notifications</Link>
-              <Link to="/admin/dashboard?tab=doc-mat-profile" className={`admin-nav-item ${activeTab === 'doc-mat-profile' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-profile')}><IconUserStat /> Profile View Test</Link>
+              <Link to="/admin/dashboard?tab=doc-mat-reg" className={`admin-nav-item ${activeTab === 'doc-mat-reg' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-reg')}><IconUsers /> <span>Registrations</span></Link>
+              <Link to="/admin/dashboard?tab=doc-mat-verif" className={`admin-nav-item ${activeTab === 'doc-mat-verif' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-verif')}><IconClipboard /> <span>Verification Requests</span></Link>
+              <Link to="/admin/dashboard?tab=doc-mat-online" className={`admin-nav-item ${activeTab === 'doc-mat-online' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-online')}><IconZap /> <span>Online Doctors</span></Link>
+              <Link to="/admin/dashboard?tab=doc-mat-sess" className={`admin-nav-item ${activeTab === 'doc-mat-sess' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-sess')}><IconDashboard /> <span>Video Sessions</span></Link>
+              <Link to="/admin/dashboard?tab=doc-mat-prem" className={`admin-nav-item ${activeTab === 'doc-mat-prem' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-prem')}><IconDashboard /> <span>Premium Membership</span></Link>
+              <Link to="/admin/dashboard?tab=doc-mat-rep" className={`admin-nav-item ${activeTab === 'doc-mat-rep' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-rep')}><IconEdit /> <span>Reports</span></Link>
+              <Link to="/admin/dashboard?tab=doc-mat-queue" className={`admin-nav-item ${activeTab === 'doc-mat-queue' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-queue')}><IconUsers /> <span>Matching Queue</span></Link>
+              <Link to="/admin/dashboard?tab=doc-mat-analytics" className={`admin-nav-item ${activeTab === 'doc-mat-analytics' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-analytics')}><IconTrendUp /> <span>Live Analytics</span></Link>
+              <Link to="/admin/dashboard?tab=doc-mat-settings" className={`admin-nav-item ${activeTab === 'doc-mat-settings' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-settings')}><IconSettings /> <span>Settings</span></Link>
+              <Link to="/admin/dashboard?tab=doc-mat-cms" className={`admin-nav-item ${activeTab === 'doc-mat-cms' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-cms')}><IconEdit /> <span>CMS</span></Link>
+              <Link to="/admin/dashboard?tab=doc-mat-notif" className={`admin-nav-item ${activeTab === 'doc-mat-notif' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-notif')}><IconDashboard /> <span>Notifications</span></Link>
+              <Link to="/admin/dashboard?tab=doc-mat-profile" className={`admin-nav-item ${activeTab === 'doc-mat-profile' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-profile')}><IconUserStat /> <span>Profile View Test</span></Link>
             </>
           )}
         </nav>
@@ -1032,8 +1070,11 @@ const AdminDashboard = () => {
 
         {/* Top Bar */}
         <header className="admin-topbar">
+          <button type="button" className="admin-menu-toggle" aria-label="Open menu" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(true)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+          </button>
           <div className="admin-topbar-left">
-            <h1>{activeTab === 'overview' ? 'Overview' : activeTab === 'accounts' ? 'Admin Access' : activeTab === 'scanner' ? 'Card Scanner' : activeTab === 'scan-logs' ? 'Scan Logs' : activeTab === 'activation' ? 'Card Activation & Renewals' : activeTab === 'patient-bills' ? 'Member Bills' : 'QR Registration Stats'}</h1>
+            <h1>{isMouRoute ? mouRouteTitle : activeTab === 'overview' ? 'Overview' : activeTab === 'accounts' ? 'Admin Access' : activeTab === 'scanner' ? 'Card Scanner' : activeTab === 'scan-logs' ? 'Scan Logs' : activeTab === 'activation' ? 'Card Activation & Renewals' : activeTab === 'patient-bills' ? 'Member Bills' : 'QR Registration Stats'}</h1>
             <p>HRM Doctors Choice — Admin Panel ({adminName})</p>
           </div>
           <div className="admin-topbar-right">
@@ -1046,6 +1087,8 @@ const AdminDashboard = () => {
         </header>
 
         <div className="admin-content-area">
+
+          {isMouRoute ? <AdminMouManager /> : <>
 
           {/* 1. OVERVIEW TAB */}
           {activeTab === 'overview' && hasPermission('dashboard') && (
@@ -1347,7 +1390,7 @@ const AdminDashboard = () => {
                   <div>
                     <h3 className="admin-form-title" style={{ margin: 0 }}>QR Code Registrations</h3>
                     <p style={{ fontSize: '12px', color: 'var(--ad-text-3)', margin: '4px 0 0 0' }}>
-                      Registered members tracked via your privilege card QR code.
+                      Registered members tracked via your info card QR code.
                     </p>
                   </div>
                   <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
@@ -1489,7 +1532,7 @@ const AdminDashboard = () => {
                 <div className="admin-stat-card red">
                   <div className="admin-stat-label">Total Cards</div>
                   <div className="admin-stat-value">{privilegeCards.length}</div>
-                  <div className="admin-stat-sub">Generated privilege cards</div>
+                  <div className="admin-stat-sub">Generated info cards</div>
                 </div>
                 <div className="admin-stat-card amber">
                   <div className="admin-stat-label">Pending Approval</div>
@@ -1513,7 +1556,7 @@ const AdminDashboard = () => {
                   <div>
                     <h3 className="admin-form-title" style={{ margin: 0 }}>Privilege ID Cards Management</h3>
                     <p style={{ fontSize: '12px', color: 'var(--ad-text-3)', margin: '4px 0 0 0' }}>
-                      Activate, renew, deactivate, or delete user privilege cards.
+                      Activate, renew, deactivate, or delete user info cards.
                     </p>
                   </div>
                   <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
@@ -1682,7 +1725,7 @@ const AdminDashboard = () => {
                       {privilegeCards.length === 0 && (
                         <tr>
                           <td colSpan="8" style={{ textAlign: 'center', padding: '36px', color: 'var(--ad-text-3)' }}>
-                            No privilege cards found in database.
+                            No info cards found in database.
                           </td>
                         </tr>
                       )}
@@ -1978,6 +2021,8 @@ const AdminDashboard = () => {
           {activeTab === 'doc-mat-cms' && adminUsername === 'admin' && <DocMatrimonialCMS />}
           {activeTab === 'doc-mat-notif' && adminUsername === 'admin' && <DocMatrimonialNotifications />}
           {activeTab === 'doc-mat-profile' && adminUsername === 'admin' && <DocMatrimonialProfile />}
+
+          </>}
 
         </div>
       </main>

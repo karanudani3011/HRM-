@@ -1,11 +1,14 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, ChevronRight, ChevronLeft, Camera, Upload, Send, ShieldCheck, Loader2, X } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Camera, Send, ShieldCheck, Loader2 } from 'lucide-react';
 import { uploadImageToCloudinary } from '../utils/cloudinary';
 import { db, auth } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { supabase } from '../lib/supabase';
+import { getMouAcceptanceFields } from '../utils/mouAcceptance';
+import useMou from '../hooks/useMou';
+import MouLink from '../components/MouLink';
 import emailjs from '@emailjs/browser';
 import './HospitalRegistration.css';
 
@@ -13,6 +16,8 @@ const HospitalRegistration = () => {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [mouAccepted, setMouAccepted] = useState(false);
+  const { mou, loading: mouLoading, error: mouError } = useMou('hospital');
   const [errors, setErrors] = useState({});
   const [formData, setFormData] = useState({
     // Step 1: Basic Details
@@ -218,16 +223,20 @@ const HospitalRegistration = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (mou && !mouAccepted) { alert('Please read and agree to the current MOU.'); return; }
     if (agreedToTerms) {
       try {
+        const mouAcceptedAt = mou && mouAccepted ? new Date().toISOString() : null;
         // 1. Submit to Firestore
         await addDoc(collection(db, 'serviceForms'), {
           ...formData,
           formType: 'Hospital Registration',
+          ...(mouAcceptedAt ? { mou_version: mou.version || null, mou_accepted_at: mouAcceptedAt } : {}),
           createdAt: serverTimestamp(),
         });
 
         // 2. Submit to Supabase
+        const mouFields = await getMouAcceptanceFields('hospitals_registration', mou, mouAcceptedAt);
         const { error: supabaseErr } = await supabase
           .from('hospitals_registration')
           .insert([{
@@ -257,7 +266,8 @@ const HospitalRegistration = () => {
             facility_highlights: formData.facilityHighlights,
             hospital_photos: formData.hospitalPhotos || [],
             gst_number: formData.gstNumber,
-            plan: formData.plan || 'Free'
+            plan: formData.plan || 'Free',
+            ...mouFields
           }]);
 
         if (supabaseErr) {
@@ -497,24 +507,7 @@ const HospitalRegistration = () => {
                     {' '}All provided information is correct.
                   </span>
                 </label>
-                <div style={{ display: 'flex', gap: '10px', marginTop: '12px', flexWrap: 'wrap' }}>
-                  <a
-                    href="/terms-and-conditions.pdf"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      display: 'inline-flex', alignItems: 'center', gap: '6px',
-                      padding: '8px 16px', borderRadius: '8px', fontSize: '13px', fontWeight: '600',
-                      background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
-                      color: '#fff', textDecoration: 'none', boxShadow: '0 2px 8px rgba(59,130,246,0.3)',
-                      transition: 'opacity 0.2s'
-                    }}
-                    onMouseOver={e => e.currentTarget.style.opacity = '0.85'}
-                    onMouseOut={e => e.currentTarget.style.opacity = '1'}
-                  >
-                    📄 Read Terms &amp; Conditions
-                  </a>
-                </div>
+                <MouLink mou={mou} loading={mouLoading} error={mouError} accepted={mouAccepted} onAcceptedChange={setMouAccepted} />
               </div>
             </div>
           )}
@@ -525,7 +518,7 @@ const HospitalRegistration = () => {
           {step < 5 ? (
             <button type="button" className="btn-next ml-auto" onClick={nextStep}>Next <ChevronRight size={18} /></button>
           ) : (
-            <button type="submit" className="btn-submit ml-auto" onClick={handleSubmit} disabled={!agreedToTerms}>Register Hospital <Send size={18} /></button>
+            <button type="submit" className="btn-submit ml-auto" onClick={handleSubmit} disabled={!agreedToTerms || mouLoading || (Boolean(mou) && !mouAccepted)}>Register Hospital <Send size={18} /></button>
           )}
         </div>
       </div>

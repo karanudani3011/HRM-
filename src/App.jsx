@@ -42,7 +42,8 @@ function AppContent() {
   const navigate = useNavigate();
   const { hasRegistered } = useAuth();
 
-  const isAuthPage = location.pathname.startsWith('/portal/');
+  const isDevershRegistration = ['/portal/deversh/register', '/portal/devresh/register'].includes(location.pathname);
+  const isAuthPage = location.pathname.startsWith('/portal/') && !isDevershRegistration;
   const isAdminPage = location.pathname.startsWith('/admin');
   const isConsultPage = location.pathname.startsWith('/consultation/');
   const isResetPage = location.pathname === '/reset-password';
@@ -69,6 +70,7 @@ function AppContent() {
         <Route path="/portal/hr/register" element={<HRRegistration />} />
         <Route path="/portal/hrm-partner/register" element={<PartnerRegistration />} />
         <Route path="/portal/deversh/register" element={<DevershRegistration />} />
+        <Route path="/portal/devresh/register" element={<DevershRegistration />} />
         <Route path="/portal/linkedin-callback" element={<LinkedInCallback />} />
         <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
         <Route path="/contact" element={<ProtectedRoute><ContactUs /></ProtectedRoute>} />
@@ -87,6 +89,8 @@ function AppContent() {
         <Route path="/admin/services" element={<AdminServiceSubmissions />} />
         <Route path="/admin" element={<Navigate to="/admin/login" replace />} />
         <Route path="/admin/login" element={<AdminLogin />} />
+        <Route path="/admin/mou" element={<AdminDashboard />} />
+        <Route path="/admin/mou/:portalType" element={<AdminDashboard />} />
         <Route path="/admin/dashboard" element={<AdminDashboard />} />
         <Route path="/admin/leads" element={<AdminLeads />} />
         <Route path="/admin/blogs" element={<AdminBlogs />} />

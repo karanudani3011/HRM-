@@ -1,9 +1,13 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { CheckCircle2, ChevronRight, ChevronLeft, Send, Loader2, ShieldCheck } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+import { getMouAcceptanceFields } from '../utils/mouAcceptance';
+import useMou from '../hooks/useMou';
+import MouLink from '../components/MouLink';
+import { CheckCircle2, ChevronRight, Send, ShieldCheck } from 'lucide-react';
 import emailjs from '@emailjs/browser';
 import './DoctorRegistration.css';
 
@@ -11,6 +15,8 @@ const PartnerRegistration = () => {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [mouAccepted, setMouAccepted] = useState(false);
+  const { mou, loading: mouLoading, error: mouError } = useMou('partner');
   const [errors, setErrors] = useState({});
   const [formData, setFormData] = useState({
     hospitalName: '',
@@ -120,13 +126,32 @@ const PartnerRegistration = () => {
         alert("Please agree to the terms and conditions"); 
         return; 
       }
+      if (mou && !mouAccepted) {
+        alert('Please read and agree to the current MOU.');
+        return;
+      }
       try {
+        const mouAcceptedAt = mou && mouAccepted ? new Date().toISOString() : null;
         await addDoc(collection(db, 'serviceForms'), {
           ...formData,
           formType: 'Partner Registration',
           name: formData.hospitalName,
+          ...(mouAcceptedAt ? { mou_version: mou.version || null, mou_accepted_at: mouAcceptedAt } : {}),
           createdAt: serverTimestamp(),
         });
+        const mouFields = await getMouAcceptanceFields('partner_registration', mou, mouAcceptedAt);
+        const { error: supabaseError } = await supabase.from('partner_registration').insert([{
+          hospital_name: formData.hospitalName,
+          license_number: formData.licenseNumber,
+          total_beds: parseInt(formData.totalBeds, 10) || null,
+          icu_beds: parseInt(formData.icuBeds, 10) || null,
+          specialties: formData.specialties,
+          contact_person: formData.contactPerson,
+          email: formData.email,
+          phone: formData.phone,
+          ...mouFields
+        }]);
+        if (supabaseError) console.error('Supabase partner registration insert failed:', supabaseError);
         alert('Registration Successful!');
         navigate('/registration-success', { state: { formType: 'Partner Registration' } });
       } catch (err) { 
@@ -292,6 +317,7 @@ const PartnerRegistration = () => {
                     <Link to="/terms" target="_blank" rel="noopener noreferrer" style={{ color: '#2563eb', textDecoration: 'underline', fontWeight: '600' }}>Terms and Conditions</Link>.
                   </span>
                 </label>
+                <MouLink mou={mou} loading={mouLoading} error={mouError} accepted={mouAccepted} onAcceptedChange={setMouAccepted} />
               </div>
             </div>
           )}
@@ -302,7 +328,7 @@ const PartnerRegistration = () => {
           {step < 2 ? (
             <button type="button" className="btn-next ml-auto" onClick={nextStep}>Next <ChevronRight size={18} /></button>
           ) : (
-            <button type="submit" className="btn-submit ml-auto" onClick={handleSubmit} disabled={!agreedToTerms}>Submit Application <Send size={18} /></button>
+            <button type="submit" className="btn-submit ml-auto" onClick={handleSubmit} disabled={!agreedToTerms || mouLoading || (Boolean(mou) && !mouAccepted)}>Submit Application <Send size={18} /></button>
           )}
         </div>
       </div>

@@ -184,7 +184,7 @@ const VerifyCard = () => {
                   <div className="vc-card-logo-row">
                     <div className="vc-card-logo-text">{card.card_name || 'HRM'}</div>
                   </div>
-                  <p className="vc-card-tagline">PRIVILEGE INFO</p>
+                  <p className="vc-card-tagline">INFO CARD</p>
 
                   <div className="vc-detail-list">
                     <div className="vc-detail-row">
@@ -256,7 +256,7 @@ const VerifyCard = () => {
                   <div className="vc-card-logo-row">
                     <div className="vc-card-logo-text">{card.card_name || 'HRM'}</div>
                   </div>
-                  <p className="vc-card-tagline">PRIVILEGE INFO</p>
+                  <p className="vc-card-tagline">INFO CARD</p>
 
                   <div className="vc-detail-list">
                     <div className="vc-detail-row">

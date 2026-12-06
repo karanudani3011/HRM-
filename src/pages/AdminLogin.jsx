@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
@@ -28,6 +28,7 @@ const AdminLogin = () => {
       if (id.trim() === 'admin' && password === 'admin123') {
         localStorage.setItem('adminAuth', 'true');
         localStorage.setItem('adminUsername', 'admin');
+        localStorage.setItem('adminUserId', 'admin');
         localStorage.setItem('adminName', 'Super Admin');
         localStorage.setItem('adminCardId', '');
         // Super Admin gets all permissions
@@ -51,6 +52,7 @@ const AdminLogin = () => {
           const adminDoc = querySnapshot.docs[0].data();
           localStorage.setItem('adminAuth', 'true');
           localStorage.setItem('adminUsername', adminDoc.username);
+          localStorage.setItem('adminUserId', querySnapshot.docs[0].id);
           localStorage.setItem('adminName', adminDoc.name || adminDoc.username);
           localStorage.setItem('adminCardId', (adminDoc.cardId || '').replace(/\s+/g, ''));
           localStorage.setItem('adminPermissions', JSON.stringify(adminDoc.permissions || []));

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { auth, db } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { collection, query, where, getDocs } from 'firebase/firestore';
@@ -29,22 +29,22 @@ export const AuthProvider = ({ children }) => {
       setUser(currentUser);
 
       if (currentUser?.email) {
-        // 1. Sync search credits in Supabase
-        try {
-          const { data, error } = await supabase
-            .from('user_search_credits')
-            .select('id')
-            .eq('email', currentUser.email.toLowerCase())
-            .single();
-          
-          if (error && error.code === 'PGRST116') {
-            // User doesn't exist yet, initialize them in Supabase
-            await supabase
+        // The Deversh portal keeps all user data behind matrimony-api.
+        if (!window.location.pathname.startsWith('/portal/deversh/')) {
+          try {
+            const { error } = await supabase
               .from('user_search_credits')
-              .insert([{ email: currentUser.email.toLowerCase(), searches_remaining: 3, plan_level: 'free' }]);
+              .select('id')
+              .eq('email', currentUser.email.toLowerCase())
+              .single();
+            if (error && error.code === 'PGRST116') {
+              await supabase
+                .from('user_search_credits')
+                .insert([{ email: currentUser.email.toLowerCase(), searches_remaining: 3, plan_level: 'free' }]);
+            }
+          } catch (err) {
+            console.error('Error auto-syncing user to Supabase:', err);
           }
-        } catch (err) {
-          console.error('Error auto-syncing user to Supabase:', err);
         }
 
         // 2. Query Firestore database to check if this user has already registered a service

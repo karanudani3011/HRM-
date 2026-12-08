@@ -176,6 +176,7 @@
 
 /* ─── User Badge ───────────────────────────────────────────── */
 .header-user-badge {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -186,7 +187,13 @@
   align-items: center;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
   border-radius: 50%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
+
+.header-account-menu{position:absolute;right:0;top:calc(100% + 12px);width:220px;padding:7px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 14px 38px #0f172a24;z-index:1200;display:flex;flex-direction:column}.header-account-menu a,.header-account-menu button{min-height:42px;display:flex;align-items:center;justify-content:space-between;padding:9px 11px;border-radius:8px;color:#334155;font-size:13px;font-weight:600;text-align:left}.header-account-menu a:hover,.header-account-menu button:hover{background:#f1f5f9}.header-account-menu .header-account-logout{color:#dc2c3c;border-top:1px solid #f1f5f9;margin-top:4px}.header-unread-badge{min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#dc2c3c;color:#fff;font-size:11px;display:inline-flex;align-items:center;justify-content:center}
 
 .header-avatar-link:hover {
   transform: scale(1.08);
@@ -374,15 +381,16 @@
   }
 
   .header-user-badge {
-    flex-direction: column-reverse;
     width: 100%;
-    align-items: stretch;
+    align-items: flex-start;
     gap: 12px;
   }
 
   .header-avatar-link {
     justify-content: flex-start;
   }
+
+  .header-account-menu{position:static;width:100%;box-shadow:none;margin-top:0}
 }
 
 @media (max-width: 480px) {

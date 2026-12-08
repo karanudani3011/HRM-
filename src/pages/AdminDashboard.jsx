@@ -10,7 +10,7 @@ import { supabase } from '../lib/supabase';
 import html2pdf from 'html2pdf.js';
 import './AdminDashboard.css';
 import { uploadImageToCloudinary } from '../utils/cloudinary';
-import { DocMatrimonialRegistrations, DocMatrimonialVerification, DocMatrimonialOnline, DocMatrimonialSessions, DocMatrimonialPremium, DocMatrimonialReports, DocMatrimonialQueue, DocMatrimonialAnalytics, DocMatrimonialSettings, DocMatrimonialCMS, DocMatrimonialNotifications, DocMatrimonialProfile } from '../components/DoctorMatrimonialTabs';
+import AdminDevershManager from './AdminDevershManager';
 
 /* ── Inline SVG Icons ── */
 const IconDashboard = () => (
@@ -325,7 +325,7 @@ const AdminDashboard = () => {
 
   /* ── Auth guard & Permissions init ── */
   useEffect(() => {
-    if (localStorage.getItem('adminAuth') !== 'true') {
+    if (localStorage.getItem('adminAuth') !== 'true' || !sessionStorage.getItem('hrm_admin_token')) {
       navigate('/admin/login', { replace: true });
       return;
     }
@@ -364,6 +364,7 @@ const AdminDashboard = () => {
         setActiveTab('accounts');
       } else {
         localStorage.removeItem('adminAuth');
+        sessionStorage.removeItem('hrm_admin_token');
         navigate('/admin/login', { replace: true });
       }
     } else {
@@ -908,6 +909,7 @@ const AdminDashboard = () => {
 
   const handleLogout = () => {
     localStorage.removeItem('adminAuth');
+    sessionStorage.removeItem('hrm_admin_token');
     localStorage.removeItem('adminUserId');
     localStorage.removeItem('adminUsername');
     localStorage.removeItem('adminName');
@@ -2009,18 +2011,10 @@ const AdminDashboard = () => {
           )}
 
           {/* 6. DOCTOR MATRIMONIAL TABS */}
-          {activeTab === 'doc-mat-reg' && adminUsername === 'admin' && <DocMatrimonialRegistrations />}
-          {activeTab === 'doc-mat-verif' && adminUsername === 'admin' && <DocMatrimonialVerification />}
-          {activeTab === 'doc-mat-online' && adminUsername === 'admin' && <DocMatrimonialOnline />}
-          {activeTab === 'doc-mat-sess' && adminUsername === 'admin' && <DocMatrimonialSessions />}
-          {activeTab === 'doc-mat-prem' && adminUsername === 'admin' && <DocMatrimonialPremium />}
-          {activeTab === 'doc-mat-rep' && adminUsername === 'admin' && <DocMatrimonialReports />}
-          {activeTab === 'doc-mat-queue' && adminUsername === 'admin' && <DocMatrimonialQueue />}
-          {activeTab === 'doc-mat-analytics' && adminUsername === 'admin' && <DocMatrimonialAnalytics />}
-          {activeTab === 'doc-mat-settings' && adminUsername === 'admin' && <DocMatrimonialSettings />}
-          {activeTab === 'doc-mat-cms' && adminUsername === 'admin' && <DocMatrimonialCMS />}
-          {activeTab === 'doc-mat-notif' && adminUsername === 'admin' && <DocMatrimonialNotifications />}
-          {activeTab === 'doc-mat-profile' && adminUsername === 'admin' && <DocMatrimonialProfile />}
+          {activeTab === 'doc-mat-reg' && adminUsername === 'admin' && <AdminDevershManager initialView="registrations" />}
+          {activeTab === 'doc-mat-verif' && adminUsername === 'admin' && <AdminDevershManager initialView="verification" />}
+          {activeTab === 'doc-mat-sess' && adminUsername === 'admin' && <AdminDevershManager initialView="calls" />}
+          {activeTab === 'doc-mat-rep' && adminUsername === 'admin' && <AdminDevershManager initialView="reports" />}
 
           </>}
 

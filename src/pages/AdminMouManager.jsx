@@ -155,13 +155,7 @@ const AdminMouManager = () => {
       const fileUrl = publicUrlData?.publicUrl;
       if (!fileUrl) throw new Error('Could not create a public URL for the uploaded PDF.');
 
-      let uploadedBy = localStorage.getItem('adminUserId') || localStorage.getItem('adminUsername') || 'admin';
-      try {
-        const authResult = await supabase.auth?.getUser?.();
-        uploadedBy = authResult?.data?.user?.id || uploadedBy;
-      } catch (identityError) {
-        console.warn('Could not read the Supabase admin identity; using the current admin account identifier.', identityError);
-      }
+      const uploadedBy = localStorage.getItem('adminUserId') || null;
 
       const now = new Date().toISOString();
       const { error: upsertError } = await supabase

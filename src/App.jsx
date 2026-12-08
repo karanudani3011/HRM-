@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { Routes, Route, useLocation, useNavigate, Navigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import TopBar from './components/TopBar';
 import AdPopup from './components/AdPopup';
 import Header from './components/Header';
@@ -33,23 +33,25 @@ import ResetPassword from './pages/ResetPassword';
 import VerifyCard from './pages/VerifyCard';
 import HospitalServices from './pages/HospitalServices';
 import DevershRegistration from './pages/DevershRegistration';
+import { MyDevershProfile, BrowseDeversh, DevershConnections, DevershMessages, DevershVideoCalls, DevershCall, IncomingDevershCall } from './pages/DevershPages';
+import MatrimonyToast from './components/MatrimonyToast';
 import SideChat from './components/SideChat';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 
 function AppContent() {
   const location = useLocation();
-  const navigate = useNavigate();
-  const { hasRegistered } = useAuth();
+  const { user } = useAuth();
 
-  const isDevershRegistration = ['/portal/deversh/register', '/portal/devresh/register'].includes(location.pathname);
-  const isAuthPage = location.pathname.startsWith('/portal/') && !isDevershRegistration;
+  const isDevershPage = location.pathname.startsWith('/portal/deversh/');
+  const isDevershCall = location.pathname.includes('/call/');
+  const isAuthPage = location.pathname.startsWith('/portal/') && !isDevershPage;
   const isAdminPage = location.pathname.startsWith('/admin');
   const isConsultPage = location.pathname.startsWith('/consultation/');
   const isResetPage = location.pathname === '/reset-password';
   const isVerifyPage = location.pathname.startsWith('/verify/');
 
-  const isCleanPage = isAuthPage || isAdminPage || isConsultPage || isResetPage || isVerifyPage;
+  const isCleanPage = isAuthPage || isAdminPage || isConsultPage || isResetPage || isVerifyPage || isDevershCall;
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -63,14 +65,21 @@ function AppContent() {
       {!isCleanPage && <TopBar />}
       {!isCleanPage && <Header />}
       {!isCleanPage && <SideChat />}
+      <MatrimonyToast />
+      {user && <IncomingDevershCall />}
       <Routes>
         <Route path="/portal/:type" element={<PortalLogin />} />
         <Route path="/portal/doctor/register" element={<DoctorRegistration />} />
         <Route path="/portal/hospital/register" element={<HospitalRegistration />} />
         <Route path="/portal/hr/register" element={<HRRegistration />} />
         <Route path="/portal/hrm-partner/register" element={<PartnerRegistration />} />
-        <Route path="/portal/deversh/register" element={<DevershRegistration />} />
-        <Route path="/portal/devresh/register" element={<DevershRegistration />} />
+        <Route path="/portal/deversh/register" element={<ProtectedRoute><DevershRegistration /></ProtectedRoute>} />
+        <Route path="/portal/deversh/me" element={<ProtectedRoute><MyDevershProfile /></ProtectedRoute>} />
+        <Route path="/portal/deversh/browse" element={<ProtectedRoute><BrowseDeversh /></ProtectedRoute>} />
+        <Route path="/portal/deversh/connections" element={<ProtectedRoute><DevershConnections /></ProtectedRoute>} />
+        <Route path="/portal/deversh/messages" element={<ProtectedRoute><DevershMessages /></ProtectedRoute>} />
+        <Route path="/portal/deversh/calls" element={<ProtectedRoute><DevershVideoCalls /></ProtectedRoute>} />
+        <Route path="/portal/deversh/call/:callId" element={<ProtectedRoute><DevershCall /></ProtectedRoute>} />
         <Route path="/portal/linkedin-callback" element={<LinkedInCallback />} />
         <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
         <Route path="/contact" element={<ProtectedRoute><ContactUs /></ProtectedRoute>} />

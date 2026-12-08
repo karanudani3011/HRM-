@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 import { Trash2, Eye, Download, Info, CheckCircle } from 'lucide-react';
 import './AdminDashboard.css';
 import './AdminServiceSubmissions.css';
+import { adminApi } from '../lib/adminApi';
 
 /* ── Inline SVG Icons ── */
 const IconDashboard = () => (
@@ -312,11 +313,11 @@ const AdminServiceSubmissions = () => {
   useEffect(() => {
     const fetchDeversh = async () => {
       try {
-        const { data: devershData, error: devershErr } = await supabase
-          .from('deversh_matrimony_profiles')
-          .select('*');
-        
-        if (!devershErr && devershData) {
+        const first = await adminApi('list_profiles', { search: '', status: 'all', verified: 'all', page: 1, pageSize: 100 });
+        const totalPages = Math.ceil((first.total || 0) / 100);
+        const pages = await Promise.all(Array.from({ length: Math.max(0, totalPages - 1) }, (_, index) => adminApi('list_profiles', { search: '', status: 'all', verified: 'all', page: index + 2, pageSize: 100 })));
+        const devershData = [first, ...pages].flatMap(result => result.rows || []);
+        if (devershData.length || first.total === 0) {
           const mapped = devershData.map(d => ({
             id: 'deversh_' + d.id,
             formType: 'Deversh Registration',
@@ -324,30 +325,28 @@ const AdminServiceSubmissions = () => {
             name: d.full_name,
             mobile: d.mobile_number,
             city: d.place_of_birth,
-            caste: d.caste_community,
+            caste: d.caste,
             dob: d.dob,
             timeOfBirth: d.time_of_birth,
             height: d.height,
             weight: d.weight,
             address: d.address,
             education: d.education,
-            hospitalName: d.hospital_clinic_name,
-            income: d.income_annual,
-            jobTitle: d.job_details,
-            fatherDetails: d.father_name_occupation,
-            motherDetails: d.mother_name_occupation,
+            hospitalName: d.hospital_name,
+            income: d.income,
+            jobTitle: d.job,
+            fatherDetails: d.father_details,
+            motherDetails: d.mother_details,
             brotherDetails: d.brother_details,
             sisterDetails: d.sister_details,
-            astrologerMatch: d.astrologer_match_required ? 'Yes' : 'No',
+            astrologerMatch: d.astrologer_match ? 'Yes' : 'No',
             habits: Array.isArray(d.habits) ? d.habits.join(', ') : d.habits,
             partnerExpectations: d.partner_expectations,
-            profilePhotoUrl: d.profile_photo_url,
+            profilePhotoUrl: d.photo_url,
             certificateUrl: d.certificate_url,
             createdAt: new Date(d.created_at)
           }));
           setDevershSubmissions(mapped);
-        } else if (devershErr) {
-          console.error('Supabase fetch error:', devershErr);
         }
       } catch (e) {
         console.error('Error fetching Deversh profiles:', e);
@@ -373,15 +372,7 @@ const AdminServiceSubmissions = () => {
         if (sub.formType === 'Deversh Registration' && sub.id.startsWith('deversh_')) {
           // Delete from Supabase specifically for Deversh
           const supaId = sub.id.replace('deversh_', '');
-          const { error: supaDeleteErr } = await supabase
-            .from('deversh_matrimony_profiles')
-            .delete()
-            .eq('id', supaId);
-            
-          if (supaDeleteErr) {
-            console.error('Error deleting from Supabase:', supaDeleteErr);
-            throw supaDeleteErr;
-          }
+          await adminApi('delete_profile', { profile_id: supaId });
           
           // Update local state since Deversh might not auto-refresh via Firestore listener
           setDevershSubmissions(prev => prev.filter(s => s.id !== sub.id));

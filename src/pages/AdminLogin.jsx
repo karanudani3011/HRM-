@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { db } from '../firebase';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { supabase } from '../lib/supabase';
 import './AdminLogin.css';
 
 const AdminLogin = () => {
@@ -13,7 +12,7 @@ const AdminLogin = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (localStorage.getItem('adminAuth') === 'true') {
+    if (localStorage.getItem('adminAuth') === 'true' && sessionStorage.getItem('hrm_admin_token')) {
       navigate('/admin/dashboard', { replace: true });
     }
   }, [navigate]);
@@ -24,51 +23,23 @@ const AdminLogin = () => {
     setLoading(true);
 
     try {
-      // 1. Check Super Admin hardcoded credentials
-      if (id.trim() === 'admin' && password === 'admin123') {
-        localStorage.setItem('adminAuth', 'true');
-        localStorage.setItem('adminUsername', 'admin');
-        localStorage.setItem('adminUserId', 'admin');
-        localStorage.setItem('adminName', 'Super Admin');
-        localStorage.setItem('adminCardId', '');
-        // Super Admin gets all permissions
-        localStorage.setItem('adminPermissions', JSON.stringify([
-          'dashboard', 'services', 'leads', 'blogs', 'qrStats', 'adminAccess'
-        ]));
-        
-        navigate('/admin/dashboard');
-        return;
+      const { data, error: invokeError } = await supabase.functions.invoke('admin-api', {
+        body: { action: 'login', id: id.trim(), password },
+      });
+      if (invokeError || data?.error || !data?.token) {
+        throw new Error(data?.error || invokeError?.message || 'The admin service did not return a session token.');
       }
-
-      // 2. Check Firestore adminAccess collection
-      if (db) {
-        const q = query(
-          collection(db, 'adminAccess'),
-          where('username', '==', id.trim()),
-          where('password', '==', password)
-        );
-        const querySnapshot = await getDocs(q);
-        if (!querySnapshot.empty) {
-          const adminDoc = querySnapshot.docs[0].data();
-          localStorage.setItem('adminAuth', 'true');
-          localStorage.setItem('adminUsername', adminDoc.username);
-          localStorage.setItem('adminUserId', querySnapshot.docs[0].id);
-          localStorage.setItem('adminName', adminDoc.name || adminDoc.username);
-          localStorage.setItem('adminCardId', (adminDoc.cardId || '').replace(/\s+/g, ''));
-          localStorage.setItem('adminPermissions', JSON.stringify(adminDoc.permissions || []));
-          
-          navigate('/admin/dashboard');
-        } else {
-          setError('Invalid Admin ID or password. Please check your credentials and try again.');
-          setLoading(false);
-        }
-      } else {
-        setError('Database connection error. Please try again.');
-        setLoading(false);
-      }
+      sessionStorage.setItem('hrm_admin_token', data.token);
+      localStorage.setItem('adminAuth', 'true');
+      localStorage.setItem('adminUsername', data.username || id.trim());
+      localStorage.setItem('adminUserId', data.user_id || '');
+      localStorage.setItem('adminName', data.name || data.username || id.trim());
+      localStorage.setItem('adminCardId', '');
+      localStorage.setItem('adminPermissions', JSON.stringify(data.permissions || ['dashboard','services','leads','blogs','qrStats','adminAccess']));
+      navigate('/admin/dashboard');
     } catch (err) {
       console.error('Login error:', err);
-      setError('An error occurred during verification. Please try again.');
+      setError(err.message || 'An error occurred during verification. Please try again.');
       setLoading(false);
     }
   };

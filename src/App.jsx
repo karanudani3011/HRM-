@@ -101,6 +101,7 @@ function AppContent() {
         <Route path="/admin/mou" element={<AdminDashboard />} />
         <Route path="/admin/mou/:portalType" element={<AdminDashboard />} />
         <Route path="/admin/dashboard" element={<AdminDashboard />} />
+        <Route path="/admin/matrimony/video-credits" element={<AdminDashboard />} />
         <Route path="/admin/leads" element={<AdminLeads />} />
         <Route path="/admin/blogs" element={<AdminBlogs />} />
         <Route path="/hr-extractor" element={<ProtectedRoute><HRExtractor /></ProtectedRoute>} />

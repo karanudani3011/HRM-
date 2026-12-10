@@ -11,6 +11,7 @@ import html2pdf from 'html2pdf.js';
 import './AdminDashboard.css';
 import { uploadImageToCloudinary } from '../utils/cloudinary';
 import AdminDevershManager from './AdminDevershManager';
+import AdminVideoCredits from './AdminVideoCredits';
 
 /* ── Inline SVG Icons ── */
 const IconDashboard = () => (
@@ -1045,6 +1046,7 @@ const AdminDashboard = () => {
               <Link to="/admin/dashboard?tab=doc-mat-verif" className={`admin-nav-item ${activeTab === 'doc-mat-verif' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-verif')}><IconClipboard /> <span>Verification Requests</span></Link>
               <Link to="/admin/dashboard?tab=doc-mat-online" className={`admin-nav-item ${activeTab === 'doc-mat-online' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-online')}><IconZap /> <span>Online Doctors</span></Link>
               <Link to="/admin/dashboard?tab=doc-mat-sess" className={`admin-nav-item ${activeTab === 'doc-mat-sess' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-sess')}><IconDashboard /> <span>Video Sessions</span></Link>
+              <Link to="/admin/matrimony/video-credits" className={`admin-nav-item ${activeTab === 'doc-mat-credits' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-credits')}><IconDashboard /> <span>Video Credits</span></Link>
               <Link to="/admin/dashboard?tab=doc-mat-prem" className={`admin-nav-item ${activeTab === 'doc-mat-prem' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-prem')}><IconDashboard /> <span>Premium Membership</span></Link>
               <Link to="/admin/dashboard?tab=doc-mat-rep" className={`admin-nav-item ${activeTab === 'doc-mat-rep' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-rep')}><IconEdit /> <span>Reports</span></Link>
               <Link to="/admin/dashboard?tab=doc-mat-queue" className={`admin-nav-item ${activeTab === 'doc-mat-queue' ? 'active' : ''}`} onClick={() => setActiveTab('doc-mat-queue')}><IconUsers /> <span>Matching Queue</span></Link>
@@ -2014,6 +2016,7 @@ const AdminDashboard = () => {
           {activeTab === 'doc-mat-reg' && adminUsername === 'admin' && <AdminDevershManager initialView="registrations" />}
           {activeTab === 'doc-mat-verif' && adminUsername === 'admin' && <AdminDevershManager initialView="verification" />}
           {activeTab === 'doc-mat-sess' && adminUsername === 'admin' && <AdminDevershManager initialView="calls" />}
+          {activeTab === 'doc-mat-credits' && adminUsername === 'admin' && <AdminVideoCredits />}
           {activeTab === 'doc-mat-rep' && adminUsername === 'admin' && <AdminDevershManager initialView="reports" />}
 
           </>}

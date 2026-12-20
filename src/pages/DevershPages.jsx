@@ -11,6 +11,26 @@ import './MatrimonyResponsive.css';
 
 const photo = (url, name) => url || `https://ui-avatars.com/api/?name=${encodeURIComponent(name || 'Doctor')}&background=0f172a&color=fff`;
 
+function formatThreadTime(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const diffDays = Math.round((startOfToday - startOfDate) / 86400000);
+  if (diffDays === 0) return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (diffDays === 1) return 'Yesterday';
+  return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+function formatThreadPreview(last, currentUid) {
+  if (!last || typeof last !== 'object' || !last.body) return 'No messages yet';
+  const prefix = currentUid && last.sender_uid === currentUid ? 'You: ' : '';
+  const text = `${prefix}${String(last.body)}`;
+  return text.length > 40 ? `${text.slice(0, 40)}…` : text;
+}
+
 function CreditBadge({ credits }) {
   if (!credits) return null;
   const remaining = credits.remaining ?? 0;
@@ -165,8 +185,15 @@ export function DevershMessages(){
   const [body,setBody]=useState('');
   const [loading,setLoading]=useState(true);
   const [loadError,setLoadError]=useState(null);
-  const endRef=useRef(null);
+  const [mobileShowThread,setMobileShowThread]=useState(Boolean(queryProfile));
+  const listRef=useRef(null);
   const hiddenRef=useRef(document.hidden);
+  const initialScrollDoneRef=useRef(false);
+
+  const scrollToBottom=useCallback((smooth=false)=>{
+    const el=listRef.current;
+    if(el) el.scrollTo({top:el.scrollHeight,behavior:smooth?'smooth':'auto'});
+  },[]);
 
   useEffect(()=>{
     const cb=()=>{ hiddenRef.current=document.hidden; };
@@ -210,6 +237,7 @@ export function DevershMessages(){
     if(!selected || notAccepted) return;
     let active=true;
     lastMessageAt.current=null;
+    initialScrollDoneRef.current=false;
     const poll=()=>{
       if(hiddenRef.current) return;
       const after=lastMessageAt.current;
@@ -217,11 +245,24 @@ export function DevershMessages(){
         .then(r=>{
           if(!active) return;
           const incoming=Array.isArray(r?.rows)?r.rows:[];
-          if(incoming.length) lastMessageAt.current=incoming.at(-1)?.created_at||null;
+          if(incoming.length===0) return;
+          lastMessageAt.current=incoming.at(-1)?.created_at||lastMessageAt.current;
+          const el=listRef.current;
+          const nearBottom=el ? (el.scrollHeight - el.scrollTop - el.clientHeight < 120) : true;
           setMessages(cur=>{
             const base=Array.isArray(cur)?cur:[];
             const known=new Set(base.map(m=>m?.id));
-            return [...base,...incoming.filter(m=>m&&!known.has(m.id))];
+            const added=incoming.filter(m=>m&&!known.has(m.id));
+            if(added.length===0) return base;
+            window.requestAnimationFrame(()=>{
+              if(!initialScrollDoneRef.current){
+                initialScrollDoneRef.current=true;
+                scrollToBottom(false);
+              }else if(nearBottom){
+                scrollToBottom(true);
+              }
+            });
+            return [...base,...added];
           });
         })
         .catch(e=>{ if(active) matrimonyToast(e.message); });
@@ -229,11 +270,7 @@ export function DevershMessages(){
     poll();
     const timer=window.setInterval(poll,3000);
     return()=>{ active=false; window.clearInterval(timer); };
-  },[selected,notAccepted]);
-
-  useEffect(()=>{
-    endRef.current?.scrollIntoView({behavior:'smooth'});
-  },[messages]);
+  },[selected,notAccepted,scrollToBottom]);
 
   const send=async e=>{
     e.preventDefault();
@@ -242,10 +279,12 @@ export function DevershMessages(){
     const optimistic={id:`local-${Date.now()}`,body:text,created_at:new Date().toISOString(),mine:true};
     setMessages(cur=>[...(Array.isArray(cur)?cur:[]),optimistic]);
     setBody('');
+    window.requestAnimationFrame(()=>scrollToBottom(true));
     try{
       const result=await matrimonyApi('send_message',{profile_id:selected,body:text});
       if(result?.message){
         setMessages(cur=>(Array.isArray(cur)?cur:[]).map(item=>item?.id===optimistic.id?result.message:item));
+        setThreads(cur=>(Array.isArray(cur)?cur:[]).map(t=>t?.profile_id===selected?{...t,last:{body:text,created_at:result.message.created_at||optimistic.created_at,sender_uid:auth?.currentUser?.uid||''}}:t));
       }else{
         setMessages(cur=>(Array.isArray(cur)?cur:[]).filter(item=>item?.id!==optimistic.id));
       }
@@ -267,23 +306,27 @@ export function DevershMessages(){
         {loadError ? (
           <StatusErrorState error={loadError} onRetry={()=>window.location.reload()} navigate={navigate}/>
         ) : (
-          <div className="mat-chat">
+          <div className={`mat-chat ${mobileShowThread ? 'mobile-thread-open' : ''}`}>
             <aside>
-              {loading ? 'Loading…' : safeThreads.length===0 ? 'No conversations yet.' : safeThreads.map(t=>(
+              {loading ? 'Loading…' : safeThreads.length===0 ? 'No conversations yet.' : safeThreads.map(t=>{
+                const lastTime=formatThreadTime(t.last?.created_at);
+                const preview=formatThreadPreview(t.last,auth?.currentUser?.uid);
+                return (
                 <button
                   type="button"
                   className={selected===t.profile_id?'active':''}
                   key={t.profile_id}
-                  onClick={()=>{setMessages([]);lastMessageAt.current=null;setSelected(t.profile_id);}}
+                  onClick={()=>{setMessages([]);lastMessageAt.current=null;setSelected(t.profile_id);setMobileShowThread(true);}}
                 >
                   <img src={photo(t.photo_url,t.full_name)} alt=""/>
                   <span>
-                    <strong>{t.full_name}</strong>
-                    <small>{t.last||'Open conversation'}</small>
+                    <strong>{String(t.full_name||'Doctor')}</strong>
+                    <small>{preview}{lastTime ? ` · ${lastTime}` : ''}</small>
                   </span>
-                  {t.unread>0&&<b>{t.unread}</b>}
+                  {Number(t.unread)>0&&<b>{Number(t.unread)}</b>}
                 </button>
-              ))}
+                );
+              })}
             </aside>
             <section className="mat-chat-thread">
               {notAccepted ? (
@@ -291,20 +334,22 @@ export function DevershMessages(){
               ) : selected ? (
                 <>
                   <div className="mat-chat-header">
-                    <strong>{activeThread?.full_name||'Conversation'}</strong>
+                    <div className="mat-chat-header-actions">
+                      <button type="button" className="mat-button mat-chat-back" onClick={()=>setMobileShowThread(false)}>Back</button>
+                      <strong>{activeThread?.full_name||'Conversation'}</strong>
+                    </div>
                     <div className="mat-chat-header-actions">
                       <button type="button" className="mat-button" onClick={()=>startVideoCall(selected)}>Video Call</button>
                       <CreditBadge credits={credits}/>
                     </div>
                   </div>
-                  <div className="mat-chat-messages">
+                  <div className="mat-chat-messages" ref={listRef}>
                     {safeMessages.map(m=>(
                       <div key={m.id} className={`mat-message ${m.mine?'mine':''}`}>
                         <p>{m.body}</p>
                         <time>{m.created_at?new Date(m.created_at).toLocaleString():''}</time>
                       </div>
                     ))}
-                    <div ref={endRef}/>
                   </div>
                   <form onSubmit={send}>
                     <textarea value={body} maxLength={2000} rows="2" placeholder="Write a message…" onChange={e=>setBody(e.target.value)}/>

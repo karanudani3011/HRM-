@@ -23,3 +23,15 @@
 .mat-paywall-actions{display:flex;flex-wrap:wrap;gap:10px}
 .mat-paywall-actions a,.mat-paywall-actions button{flex:1;min-width:160px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 @media(max-width:600px){.mat-paywall-card{padding:22px 16px}.mat-paywall-qr{width:180px}}
+
+.mat-chat-thread{min-height:0;height:100%}
+.mat-chat-messages{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.mat-chat-back{display:none}
+@media(max-width:768px){
+  .mat-chat{grid-template-columns:1fr;height:calc(100dvh - 160px)}
+  .mat-chat aside{display:block;border-right:0}
+  .mat-chat .mat-chat-thread{display:none}
+  .mat-chat.mobile-thread-open aside{display:none}
+  .mat-chat.mobile-thread-open .mat-chat-thread{display:flex}
+  .mat-chat-back{display:inline-flex;min-height:36px;padding:6px 10px;font-size:12px}
+}

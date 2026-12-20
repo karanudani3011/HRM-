@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { reload, sendEmailVerification, signOut } from 'firebase/auth';
+import { signOut } from 'firebase/auth';
 import { auth } from '../firebase';
 import { matrimonyApi, matrimonyToast } from '../lib/matrimonyApi';
 import MatrimonyProfileForm from '../components/MatrimonyProfileForm';
@@ -92,7 +92,6 @@ export function DevershRegistration() {
   const [checking, setChecking] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [consent, setConsent] = useState(false);
-  const [emailVerified, setEmailVerified] = useState(Boolean(auth?.currentUser?.emailVerified));
   const user = auth?.currentUser;
   useEffect(() => {
     if (!user) { navigate('/portal/login', { replace:true }); return; }
@@ -107,7 +106,6 @@ export function DevershRegistration() {
     return path;
   };
   const submit = async profile => {
-    if (!emailVerified) throw new Error('Please verify your Firebase email address before registering.');
     if (!consent) throw new Error('Please accept the Privacy Policy before submitting.');
     setSubmitting(true);
     try { await matrimonyApi('save_my_profile',{profile}); matrimonyToast('Profile submitted. Verified badge in 4 hours.','success'); navigate('/portal/deversh/me',{replace:true}); }
@@ -116,8 +114,7 @@ export function DevershRegistration() {
   if (checking) return <div className="mat-page"><div className="mat-loading">Checking your profile…</div></div>;
   if (!user) return null;
   return <div className="mat-page"><main className="mat-shell"><header className="mat-page-heading"><span className="mat-eyebrow">DOCTOR MATRIMONIAL</span><h1>Create your profile</h1><p>Build a private profile for verified doctors and discover meaningful matches.</p></header>
-    {!emailVerified && <div className="mat-notice">Your signed-in email is <strong>{user.email}</strong>. Verify it before submitting. <button className="mat-text-button" onClick={()=>sendEmailVerification(user).then(()=>matrimonyToast('Verification email sent. Check your inbox.','success')).catch(error=>matrimonyToast(error.message))}>Send verification email</button> <button className="mat-text-button" onClick={()=>reload(user).then(()=>{setEmailVerified(Boolean(user.emailVerified));if(user.emailVerified)matrimonyToast('Email verified. You can submit your profile.','success');else matrimonyToast('Email is not verified yet. Open the email link first.');}).catch(error=>matrimonyToast(error.message))}>I’ve verified</button></div>}
-    <MatrimonyProfileForm initialProfile={{email:user.email||''}} emailLocked userMode onSubmit={submit} busy={submitting} consent={consent} onConsentChange={setConsent} canSubmit={()=>!emailVerified?'Verify your Firebase email address before registering.':!consent?'Accept the Privacy Policy before submitting.':''} submitLabel="Submit profile" uploadCertificate={uploadCertificate}/>
+    <MatrimonyProfileForm initialProfile={{email:user.email||''}} emailLocked userMode onSubmit={submit} busy={submitting} consent={consent} onConsentChange={setConsent} canSubmit={()=>!consent?'Accept the Privacy Policy before submitting.':''} submitLabel="Submit profile" uploadCertificate={uploadCertificate}/>
   </main></div>;
 }
 

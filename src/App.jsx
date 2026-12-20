@@ -34,6 +34,7 @@ import VerifyCard from './pages/VerifyCard';
 import HospitalServices from './pages/HospitalServices';
 import DevershRegistration from './pages/DevershRegistration';
 import { MyDevershProfile, BrowseDeversh, DevershConnections, DevershMessages, DevershVideoCalls, DevershCall, IncomingDevershCall } from './pages/DevershPages';
+import DevershErrorBoundary from './components/DevershErrorBoundary';
 import MatrimonyToast from './components/MatrimonyToast';
 import SideChat from './components/SideChat';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -73,13 +74,13 @@ function AppContent() {
         <Route path="/portal/hospital/register" element={<HospitalRegistration />} />
         <Route path="/portal/hr/register" element={<HRRegistration />} />
         <Route path="/portal/hrm-partner/register" element={<PartnerRegistration />} />
-        <Route path="/portal/deversh/register" element={<ProtectedRoute><DevershRegistration /></ProtectedRoute>} />
-        <Route path="/portal/deversh/me" element={<ProtectedRoute><MyDevershProfile /></ProtectedRoute>} />
-        <Route path="/portal/deversh/browse" element={<ProtectedRoute><BrowseDeversh /></ProtectedRoute>} />
-        <Route path="/portal/deversh/connections" element={<ProtectedRoute><DevershConnections /></ProtectedRoute>} />
-        <Route path="/portal/deversh/messages" element={<ProtectedRoute><DevershMessages /></ProtectedRoute>} />
-        <Route path="/portal/deversh/calls" element={<ProtectedRoute><DevershVideoCalls /></ProtectedRoute>} />
-        <Route path="/portal/deversh/call/:callId" element={<ProtectedRoute><DevershCall /></ProtectedRoute>} />
+        <Route path="/portal/deversh/register" element={<ProtectedRoute><DevershErrorBoundary><DevershRegistration /></DevershErrorBoundary></ProtectedRoute>} />
+        <Route path="/portal/deversh/me" element={<ProtectedRoute><DevershErrorBoundary><MyDevershProfile /></DevershErrorBoundary></ProtectedRoute>} />
+        <Route path="/portal/deversh/browse" element={<ProtectedRoute><DevershErrorBoundary><BrowseDeversh /></DevershErrorBoundary></ProtectedRoute>} />
+        <Route path="/portal/deversh/connections" element={<ProtectedRoute><DevershErrorBoundary><DevershConnections /></DevershErrorBoundary></ProtectedRoute>} />
+        <Route path="/portal/deversh/messages" element={<ProtectedRoute><DevershErrorBoundary><DevershMessages /></DevershErrorBoundary></ProtectedRoute>} />
+        <Route path="/portal/deversh/calls" element={<ProtectedRoute><DevershErrorBoundary><DevershVideoCalls /></DevershErrorBoundary></ProtectedRoute>} />
+        <Route path="/portal/deversh/call/:callId" element={<ProtectedRoute><DevershErrorBoundary><DevershCall /></DevershErrorBoundary></ProtectedRoute>} />
         <Route path="/portal/linkedin-callback" element={<LinkedInCallback />} />
         <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
         <Route path="/contact" element={<ProtectedRoute><ContactUs /></ProtectedRoute>} />

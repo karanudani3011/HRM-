@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { signOut } from 'firebase/auth';
 import { auth } from '../firebase';
 import { matrimonyApi, matrimonyToast } from '../lib/matrimonyApi';
@@ -155,15 +155,173 @@ export function DevershConnections(){
 }
 
 export function DevershMessages(){
-  const navigate=useNavigate();const { credits, startVideoCall, paywallElement } = useCallCredits(navigate);const [threads,setThreads]=useState([]);const [selected,setSelected]=useState(new URLSearchParams(window.location.search).get('profile')||'');const [messages,setMessages]=useState([]);const [body,setBody]=useState('');const [loading,setLoading]=useState(true);const endRef=useRef(null);const hiddenRef=useRef(document.hidden);
-  useEffect(()=>{const cb=()=>hiddenRef.current=document.hidden;document.addEventListener('visibilitychange',cb);return()=>document.removeEventListener('visibilitychange',cb);},[]);
-  useEffect(()=>{let active=true;const load=()=>{if(!hiddenRef.current)matrimonyApi('list_threads').then(r=>{if(active){setThreads(r.rows||[]);setLoading(false);if(!selected&&r.rows?.[0])setSelected(r.rows[0].profile_id);}}).catch(e=>matrimonyToast(e.message));};load();const timer=setInterval(load,10000);return()=>{active=false;clearInterval(timer);};},[selected]);
+  const navigate=useNavigate();
+  const [searchParams]=useSearchParams();
+  const queryProfile=searchParams.get('profile')||'';
+  const { credits, startVideoCall, paywallElement } = useCallCredits(navigate);
+  const [threads,setThreads]=useState([]);
+  const [selected,setSelected]=useState(queryProfile);
+  const [messages,setMessages]=useState([]);
+  const [body,setBody]=useState('');
+  const [loading,setLoading]=useState(true);
+  const [loadError,setLoadError]=useState(null);
+  const endRef=useRef(null);
+  const hiddenRef=useRef(document.hidden);
+
+  useEffect(()=>{
+    const cb=()=>{ hiddenRef.current=document.hidden; };
+    document.addEventListener('visibilitychange',cb);
+    return ()=>document.removeEventListener('visibilitychange',cb);
+  },[]);
+
+  useEffect(()=>{
+    let active=true;
+    const loadThreads=()=>{
+      if(hiddenRef.current) return;
+      matrimonyApi('list_threads')
+        .then(r=>{
+          if(!active) return;
+          const list=Array.isArray(r?.rows)?r.rows:[];
+          setThreads(list);
+          setLoadError(null);
+          setLoading(false);
+          if(!selected && !queryProfile && list[0]?.profile_id){
+            setSelected(list[0].profile_id);
+          }
+        })
+        .catch(e=>{
+          if(!active) return;
+          setLoadError(e);
+          setLoading(false);
+          matrimonyToast(e.message);
+        });
+    };
+    loadThreads();
+    const timer=window.setInterval(loadThreads,10000);
+    return()=>{ active=false; window.clearInterval(timer); };
+  },[selected,queryProfile]);
+
   const lastMessageAt=useRef(null);
-  useEffect(()=>{if(!selected)return;let active=true;lastMessageAt.current=null;const poll=()=>{if(hiddenRef.current)return;const after=lastMessageAt.current;matrimonyApi('get_messages',{profile_id:selected,...(after?{after}:{})}).then(r=>{if(active){const incoming=r.rows||[];if(incoming.length)lastMessageAt.current=incoming.at(-1).created_at;setMessages(cur=>{const known=new Set(cur.map(m=>m.id));return [...cur,...incoming.filter(m=>!known.has(m.id))];});}}).catch(e=>matrimonyToast(e.message));};poll();const timer=setInterval(poll,3000);return()=>{active=false;clearInterval(timer);};},[selected]);
-  useEffect(()=>endRef.current?.scrollIntoView({behavior:'smooth'}),[messages]);
-  const send=async e=>{e.preventDefault();const text=body.trim();if(!text||text.length>2000||!selected)return;const optimistic={id:`local-${Date.now()}`,body:text,created_at:new Date().toISOString(),mine:true};setMessages(cur=>[...cur,optimistic]);setBody('');try{const result=await matrimonyApi('send_message',{profile_id:selected,body:text});if(result.message){setMessages(cur=>cur.map(item=>item.id===optimistic.id?result.message:item));}else{setMessages(cur=>cur.filter(item=>item.id!==optimistic.id));}}catch(error){setMessages(cur=>cur.filter(m=>m.id!==optimistic.id));matrimonyToast(error.message);}};
-  const activeThread=threads.find(t=>t.profile_id===selected);
-  return <div className="mat-page"><main className="mat-shell"><header className="mat-page-heading"><h1>Messages</h1><p>Conversations with accepted connections.</p></header><div className="mat-chat"><aside>{loading?'Loading…':threads.length===0?'No conversations yet.':threads.map(t=><button className={selected===t.profile_id?'active':''} key={t.profile_id} onClick={()=>{setMessages([]);lastMessageAt.current=null;setSelected(t.profile_id);}}><img src={photo(t.photo_url,t.full_name)} alt=""/><span><strong>{t.full_name}</strong><small>{t.last||'Open conversation'}</small></span>{t.unread>0&&<b>{t.unread}</b>}</button>)}</aside><section className="mat-chat-thread">{selected? <><div className="mat-chat-header"><strong>{activeThread?.full_name||'Conversation'}</strong><div className="mat-chat-header-actions"><button type="button" className="mat-button" onClick={()=>startVideoCall(selected)}>Video Call</button><CreditBadge credits={credits}/></div></div><div className="mat-chat-messages">{messages.map(m=><div key={m.id} className={`mat-message ${m.mine?'mine':''}`}><p>{m.body}</p><time>{new Date(m.created_at).toLocaleString()}</time></div>)}<div ref={endRef}/></div><form onSubmit={send}><textarea value={body} maxLength={2000} rows="2" placeholder="Write a message…" onChange={e=>setBody(e.target.value)}/><span>{body.length}/2000</span><button className="mat-button mat-button-primary" disabled={!body.trim()}>Send</button></form></>:<div className="mat-empty">Choose a conversation to start messaging.</div>}</section></div></main>{paywallElement}</div>;
+  const safeThreads=Array.isArray(threads)?threads:[];
+  const activeThread=safeThreads.find(t=>t?.profile_id===selected)||null;
+  const notAccepted=!loading && Boolean(selected) && !activeThread;
+
+  useEffect(()=>{
+    if(!selected || notAccepted) return;
+    let active=true;
+    lastMessageAt.current=null;
+    const poll=()=>{
+      if(hiddenRef.current) return;
+      const after=lastMessageAt.current;
+      matrimonyApi('get_messages',{profile_id:selected,...(after?{after}:{})})
+        .then(r=>{
+          if(!active) return;
+          const incoming=Array.isArray(r?.rows)?r.rows:[];
+          if(incoming.length) lastMessageAt.current=incoming.at(-1)?.created_at||null;
+          setMessages(cur=>{
+            const base=Array.isArray(cur)?cur:[];
+            const known=new Set(base.map(m=>m?.id));
+            return [...base,...incoming.filter(m=>m&&!known.has(m.id))];
+          });
+        })
+        .catch(e=>{ if(active) matrimonyToast(e.message); });
+    };
+    poll();
+    const timer=window.setInterval(poll,3000);
+    return()=>{ active=false; window.clearInterval(timer); };
+  },[selected,notAccepted]);
+
+  useEffect(()=>{
+    endRef.current?.scrollIntoView({behavior:'smooth'});
+  },[messages]);
+
+  const send=async e=>{
+    e.preventDefault();
+    const text=body.trim();
+    if(!text||text.length>2000||!selected) return;
+    const optimistic={id:`local-${Date.now()}`,body:text,created_at:new Date().toISOString(),mine:true};
+    setMessages(cur=>[...(Array.isArray(cur)?cur:[]),optimistic]);
+    setBody('');
+    try{
+      const result=await matrimonyApi('send_message',{profile_id:selected,body:text});
+      if(result?.message){
+        setMessages(cur=>(Array.isArray(cur)?cur:[]).map(item=>item?.id===optimistic.id?result.message:item));
+      }else{
+        setMessages(cur=>(Array.isArray(cur)?cur:[]).filter(item=>item?.id!==optimistic.id));
+      }
+    }catch(error){
+      setMessages(cur=>(Array.isArray(cur)?cur:[]).filter(m=>m?.id!==optimistic.id));
+      matrimonyToast(error.message);
+    }
+  };
+
+  const safeMessages=Array.isArray(messages)?messages:[];
+
+  return (
+    <div className="mat-page">
+      <main className="mat-shell">
+        <header className="mat-page-heading">
+          <h1>Messages</h1>
+          <p>Conversations with accepted connections.</p>
+        </header>
+        {loadError ? (
+          <StatusErrorState error={loadError} onRetry={()=>window.location.reload()} navigate={navigate}/>
+        ) : (
+          <div className="mat-chat">
+            <aside>
+              {loading ? 'Loading…' : safeThreads.length===0 ? 'No conversations yet.' : safeThreads.map(t=>(
+                <button
+                  type="button"
+                  className={selected===t.profile_id?'active':''}
+                  key={t.profile_id}
+                  onClick={()=>{setMessages([]);lastMessageAt.current=null;setSelected(t.profile_id);}}
+                >
+                  <img src={photo(t.photo_url,t.full_name)} alt=""/>
+                  <span>
+                    <strong>{t.full_name}</strong>
+                    <small>{t.last||'Open conversation'}</small>
+                  </span>
+                  {t.unread>0&&<b>{t.unread}</b>}
+                </button>
+              ))}
+            </aside>
+            <section className="mat-chat-thread">
+              {notAccepted ? (
+                <div className="mat-empty">You can chat only after the request is accepted.</div>
+              ) : selected ? (
+                <>
+                  <div className="mat-chat-header">
+                    <strong>{activeThread?.full_name||'Conversation'}</strong>
+                    <div className="mat-chat-header-actions">
+                      <button type="button" className="mat-button" onClick={()=>startVideoCall(selected)}>Video Call</button>
+                      <CreditBadge credits={credits}/>
+                    </div>
+                  </div>
+                  <div className="mat-chat-messages">
+                    {safeMessages.map(m=>(
+                      <div key={m.id} className={`mat-message ${m.mine?'mine':''}`}>
+                        <p>{m.body}</p>
+                        <time>{m.created_at?new Date(m.created_at).toLocaleString():''}</time>
+                      </div>
+                    ))}
+                    <div ref={endRef}/>
+                  </div>
+                  <form onSubmit={send}>
+                    <textarea value={body} maxLength={2000} rows="2" placeholder="Write a message…" onChange={e=>setBody(e.target.value)}/>
+                    <span>{body.length}/2000</span>
+                    <button className="mat-button mat-button-primary" disabled={!body.trim()}>Send</button>
+                  </form>
+                </>
+              ) : (
+                <div className="mat-empty">Choose a conversation to start messaging.</div>
+              )}
+            </section>
+          </div>
+        )}
+      </main>
+      {paywallElement}
+    </div>
+  );
 }
 
 export function DevershVideoCalls(){const[rows,setRows]=useState([]);const[loading,setLoading]=useState(true);const[loadError,setLoadError]=useState(null);const navigate=useNavigate();const { credits, startVideoCall, paywallElement } = useCallCredits(navigate);const load=useCallback(()=>{setLoading(true);setLoadError(null);return matrimonyApi('my_calls').then(r=>setRows(r.rows||[])).catch(e=>{setLoadError(e);matrimonyToast(e.message);}).finally(()=>setLoading(false));},[]);useEffect(()=>{const timer=window.setTimeout(()=>void load(),0);return()=>window.clearTimeout(timer);},[load]);return <div className="mat-page"><main className="mat-shell"><header className="mat-page-heading"><h1>Video calls</h1><p>Your call history with matched doctors.</p></header>{credits&&<div className="mat-credits-summary"><div><strong>Video Call Credits</strong><br/><span>Used: {credits.calls_used ?? 0} / {credits.call_limit ?? 0} · Plan: {credits.plan || 'FREE'}</span></div><CreditBadge credits={credits}/></div>}{loading?<div className="mat-loading">Loading calls…</div>:loadError?<StatusErrorState error={loadError} onRetry={load} navigate={navigate}/>:rows.length===0?<div className="mat-empty">No calls yet.</div>:<div className="mat-cards">{rows.map(call=><article className="mat-call-row" key={call.id}><div><strong>{call.other_name}</strong><p>{new Date(call.started_at).toLocaleString()} · {call.status}</p></div>{call.other_profile_id&&<div className="mat-chat-header-actions"><button className="mat-button mat-button-primary" onClick={()=>startVideoCall(call.other_profile_id)}>Call back</button><CreditBadge credits={credits}/></div>}</article>)}</div>}</main>{paywallElement}</div>;}

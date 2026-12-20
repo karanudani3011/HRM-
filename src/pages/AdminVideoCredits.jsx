@@ -60,11 +60,13 @@ export default function AdminVideoCredits() {
   }, []);
 
   useEffect(() => {
-    void loadList();
+    const t = window.setTimeout(() => void loadList(), 0);
+    return () => window.clearTimeout(t);
   }, [loadList]);
 
   useEffect(() => {
-    void loadSettings();
+    const t = window.setTimeout(() => void loadSettings(), 0);
+    return () => window.clearTimeout(t);
   }, [loadSettings]);
 
   const handleLookup = async (e) => {
